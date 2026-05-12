@@ -1,0 +1,21 @@
+{
+    "name": "Active 40s Recorder",
+    "short_name": "Active40s",
+    "description": "40代の体重・筋トレ・卓球記録アプリ",
+    "start_url": "/dashboard",
+    "display": "standalone",
+    "background_color": "#6366f1",
+    "theme_color": "#6366f1",
+    "icons": [
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        }
+    ]
+}
