@@ -54,6 +54,15 @@
                             @endif
                         </div>
                     @endif
+                    {{-- カロリー表示 --}}
+                    @if($day['inMonth'] && $day['mealCalories'] > 0)
+                        @php
+                            $isOver = $day['targetCalories'] && $day['mealCalories'] > $day['targetCalories'];
+                        @endphp
+                        <span style="font-size:0.6rem;font-weight:bold;margin-top:2px;color:{{ $isOver ? '#ef4444' : '#10b981' }};">
+                            {{ number_format($day['mealCalories']) }}
+                        </span>
+                    @endif
                 </a>
                 @endforeach
             </div>

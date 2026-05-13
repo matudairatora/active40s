@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/var/www/html
+      - vendor_data:/var/www/html/vendor
     depends_on:
       - db
     ports:
@@ -33,3 +34,4 @@ services:
 
 volumes:
   db_data:
+  vendor_data:

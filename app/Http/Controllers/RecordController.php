@@ -9,19 +9,81 @@ use Illuminate\Support\Facades\File;
 
 class RecordController extends Controller
 {
-    public function index()
-    {
-        $records = Record::where('user_id', Auth::id())
-            ->orderBy('date', 'desc')
-            ->get();
+   public function index()
+{
+    $records = Record::where('user_id', Auth::id())
+        ->orderBy('date', 'desc')
+        ->get();
 
-        $weights = $records->sortBy('date')->map(fn($r) => [
-            'date' => $r->date->format('Y-m-d'),
-            'weight' => $r->weight,
-        ])->values();
+    $weights = $records->sortBy('date')->map(fn($r) => [
+        'date' => $r->date->format('Y-m-d'),
+        'weight' => $r->weight,
+    ])->values();
 
-        return view('dashboard', compact('records', 'weights'));
+    $today = today()->toDateString();
+
+    // 今日の食事・運動カロリー
+    $todayMealCalories = \App\Models\MealRecord::where('user_id', Auth::id())
+        ->where('recorded_date', $today)
+        ->sum('calories');
+
+    $todayExerciseCalories = \App\Models\ExerciseRecord::where('user_id', Auth::id())
+        ->where('recorded_date', $today)
+        ->sum('calories_burned');
+
+    // プロフィールから目標カロリーを計算
+    $profile = \App\Models\UserProfile::where('user_id', Auth::id())->first();
+    $targetCalories = $profile ? (int) $profile->calcTargetCalories() : null;
+    $exerciseBonus = $todayExerciseCalories;
+    $availableCalories = $targetCalories ? $targetCalories + $exerciseBonus : null;
+
+    // 4週間の体重予測
+$weightPrediction = null;
+$predictionMessage = null;
+
+if ($profile) {
+    $fourWeeksAgo = today()->subDays(28)->toDateString();
+    $tdee = $profile->calcTdee();
+
+    $dailyRecords = \App\Models\MealRecord::where('user_id', Auth::id())
+        ->where('recorded_date', '>=', $fourWeeksAgo)
+        ->selectRaw('recorded_date, SUM(calories) as total_calories')
+        ->groupBy('recorded_date')
+        ->get();
+
+    $exerciseRecords = \App\Models\ExerciseRecord::where('user_id', Auth::id())
+        ->where('recorded_date', '>=', $fourWeeksAgo)
+        ->selectRaw('recorded_date, SUM(calories_burned) as total_burned')
+        ->groupBy('recorded_date')
+        ->get()
+        ->keyBy('recorded_date');
+
+    $recordCount = $dailyRecords->count();
+
+    if ($recordCount >= 7) {
+        $totalBalance = 0;
+        foreach ($dailyRecords as $day) {
+            $burned = $exerciseRecords->get((string) $day->recorded_date)?->total_burned ?? 0;
+            $balance = $day->total_calories - ($tdee + $burned);
+            $totalBalance += $balance;
+        }
+        // 記録日数に基づいて28日分に換算
+        $projected = $totalBalance / $recordCount * 28;
+        $weightChange = round($projected / 7200, 1);
+        $weightPrediction = round($profile->weight + $weightChange, 1);
+    } else {
+        $predictionMessage = '予測にはあと' . (7 - $recordCount) . '日分の食事記録が必要です';
     }
+}
+
+    return view('dashboard', compact(
+            'records', 'weights',
+            'todayMealCalories', 'todayExerciseCalories',
+            'targetCalories', 'availableCalories',
+            'weightPrediction', 'predictionMessage',
+            'profile'
+        ));
+}
 
     public function store(Request $request)
     {

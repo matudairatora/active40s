@@ -13,6 +13,153 @@
                 {{ session('success') }}
             </div>
         @endif
+                {{-- カロリーサマリー --}}
+        <div class="bg-white rounded-2xl shadow p-4 mb-6">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h3 class="text-lg font-bold">🔥 今日のカロリー</h3>
+                <div style="display:flex;gap:8px;">
+                    <a href="{{ route('meals.index') }}"
+                        style="padding:4px 10px;background:#e0e7ff;color:#4338ca;border-radius:8px;font-size:0.75rem;font-weight:bold;text-decoration:none;">🍱 食事</a>
+                    <a href="{{ route('exercises.index') }}"
+                        style="padding:4px 10px;background:#e0e7ff;color:#4338ca;border-radius:8px;font-size:0.75rem;font-weight:bold;text-decoration:none;">🏃 運動</a>
+                </div>
+            </div>
+
+
+            @if($targetCalories)
+                {{-- プログレスバー --}}
+                @php
+                    $percent = $availableCalories > 0
+                        ? min(100, round($todayMealCalories / $availableCalories * 100))
+                        : 0;
+                    $remaining = $availableCalories - $todayMealCalories;
+                    $isOver = $remaining < 0;
+                @endphp
+
+                <div style="margin-bottom:12px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#6b7280;margin-bottom:4px;">
+                        <span>摂取済み {{ number_format($todayMealCalories) }} kcal</span>
+                        <span>摂取可能 {{ number_format($availableCalories) }} kcal</span>
+                    </div>
+                    <div style="background:#f3f4f6;border-radius:999px;height:12px;overflow:hidden;">
+                        <div style="height:100%;border-radius:999px;width:{{ $percent }}%;background:{{ $isOver ? '#ef4444' : '#6366f1' }};transition:width 0.3s;"></div>
+                    </div>
+                </div>
+
+                {{-- 数値カード --}}
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                    <div style="background:#f5f3ff;border-radius:12px;padding:10px;text-align:center;">
+                        <div style="font-size:0.7rem;color:#7c3aed;margin-bottom:2px;">目標</div>
+                        <div style="font-size:1rem;font-weight:bold;color:#6366f1;">{{ number_format($targetCalories) }}</div>
+                        <div style="font-size:0.65rem;color:#9ca3af;">kcal</div>
+                    </div>
+                    <div style="background:#f0fdf4;border-radius:12px;padding:10px;text-align:center;">
+                        <div style="font-size:0.7rem;color:#16a34a;margin-bottom:2px;">運動ボーナス</div>
+                        <div style="font-size:1rem;font-weight:bold;color:#16a34a;">+{{ number_format($todayExerciseCalories) }}</div>
+                        <div style="font-size:0.65rem;color:#9ca3af;">kcal</div>
+                    </div>
+                    <div style="background:{{ $isOver ? '#fef2f2' : '#eff6ff' }};border-radius:12px;padding:10px;text-align:center;">
+                        <div style="font-size:0.7rem;color:{{ $isOver ? '#dc2626' : '#2563eb' }};margin-bottom:2px;">残り</div>
+                        <div style="font-size:1rem;font-weight:bold;color:{{ $isOver ? '#ef4444' : '#3b82f6' }};">{{ number_format($remaining) }}</div>
+                        <div style="font-size:0.65rem;color:#9ca3af;">kcal</div>
+                    </div>
+                </div>
+
+                @if($isOver)
+                    <p style="text-align:center;color:#ef4444;font-size:0.8rem;margin-top:8px;">⚠️ 目標カロリーを超えています</p>
+                @endif
+
+                            @php
+                    $lowCalorieMessages = [
+                        '今日はまだ食べ足りないのでは？胃袋が寂しそうです😢',
+                        '体が「もっとくれ〜！」と言っています🍚',
+                        'カロリー不足です。冷蔵庫があなたを待っています🚪',
+                        'このままでは筋肉が悲鳴をあげます💪😱',
+                        '40代はしっかり食べてナンボです！もう一品どうぞ🍱',
+                        '少食チャンピオン🏆…でも体には補給が必要です！',
+                    ];
+                @endphp
+
+                @if(!$isOver && $todayMealCalories > 0 && $remaining > ($availableCalories * 0.3))
+                    <p style="text-align:center;color:#f59e0b;font-size:0.82rem;margin-top:8px;">
+                        {{ $lowCalorieMessages[date('H') % count($lowCalorieMessages)] }}
+                    </p>
+                @endif
+
+
+
+
+            @else
+                <div style="text-align:center;padding:16px;">
+                    <p style="color:#9ca3af;font-size:0.9rem;margin-bottom:8px;">プロフィールを設定すると目標カロリーが表示されます</p>
+                    <a href="{{ route('calorie.profile.edit') }}"
+                        style="padding:8px 20px;background:#6366f1;color:#fff;border-radius:10px;font-size:0.85rem;font-weight:bold;text-decoration:none;">
+                        プロフィールを設定する
+                    </a>
+                </div>
+            @endif
+        </div>
+
+        {{-- 体重予測 --}}
+            <div class="bg-white rounded-2xl shadow p-4 mb-6">
+                <h3 class="text-lg font-bold mb-3">🔮 4週間後の体重予測</h3>
+
+                @if($weightPrediction !== null)
+                    @php
+                        $diff = round($weightPrediction - $profile?->weight, 1);
+                        $isLoss = $diff < 0;
+                        $isSame = $diff == 0;
+                    @endphp
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+                        <div style="background:#f5f3ff;border-radius:12px;padding:10px;text-align:center;">
+                            <div style="font-size:0.7rem;color:#7c3aed;margin-bottom:2px;">現在</div>
+                            <div style="font-size:1.1rem;font-weight:bold;color:#6366f1;">{{ $profile?->weight }}</div>
+                            <div style="font-size:0.65rem;color:#9ca3af;">kg</div>
+                        </div>
+                        <div style="background:#f0fdf4;border-radius:12px;padding:10px;text-align:center;">
+                            <div style="font-size:0.7rem;color:#16a34a;margin-bottom:2px;">変化</div>
+                            <div style="font-size:1.1rem;font-weight:bold;color:{{ $isLoss ? '#10b981' : ($isSame ? '#6b7280' : '#ef4444') }};">
+                                {{ $diff > 0 ? '+' : '' }}{{ $diff }}
+                            </div>
+                            <div style="font-size:0.65rem;color:#9ca3af;">kg</div>
+                        </div>
+                        <div style="background:#eff6ff;border-radius:12px;padding:10px;text-align:center;">
+                            <div style="font-size:0.7rem;color:#2563eb;margin-bottom:2px;">予測</div>
+                            <div style="font-size:1.1rem;font-weight:bold;color:#3b82f6;">{{ $weightPrediction }}</div>
+                            <div style="font-size:0.65rem;color:#9ca3af;">kg</div>
+                        </div>
+                    </div>
+
+                    {{-- 目標体重との差 --}}
+                    @if($profile?->goal_weight)
+                        @php $toGoal = round($weightPrediction - $profile->goal_weight, 1); @endphp
+                        <div style="text-align:center;font-size:0.85rem;color:#6b7280;">
+                            目標体重 {{ $profile->goal_weight }}kg まで
+                            <span style="font-weight:bold;color:{{ $toGoal <= 0 ? '#10b981' : '#f59e0b' }};">
+                                {{ $toGoal <= 0 ? '達成見込み🎉' : $toGoal . 'kg' }}
+                            </span>
+                        </div>
+                    @endif
+
+                    <p style="text-align:center;font-size:0.7rem;color:#d1d5db;margin-top:8px;">
+                        ※予測は参考値です。個人差があります。
+                    </p>
+
+                @elseif($predictionMessage)
+                    <div style="text-align:center;padding:12px;">
+                        <p style="color:#9ca3af;font-size:0.9rem;">📊 {{ $predictionMessage }}</p>
+                        <a href="{{ route('meals.index') }}"
+                            style="display:inline-block;margin-top:8px;padding:8px 20px;background:#6366f1;color:#fff;border-radius:10px;font-size:0.85rem;font-weight:bold;text-decoration:none;">
+                            食事を記録する
+                        </a>
+                    </div>
+
+                @else
+                    <div style="text-align:center;padding:12px;">
+                        <p style="color:#9ca3af;font-size:0.9rem;">プロフィールを設定すると体重予測が表示されます</p>
+                    </div>
+                @endif
+            </div>
 
         {{-- 体重グラフ --}}
         <div class="bg-white rounded-2xl shadow p-4 mb-6">
