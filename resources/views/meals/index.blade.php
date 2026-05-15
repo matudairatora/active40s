@@ -46,7 +46,8 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">数量</label>
                             <input type="number" name="quantity" value="1" min="0.1" max="99" step="0.1"
-                                class="w-full border-gray-300 rounded-md shadow-sm">
+    class="w-full border-gray-300 rounded-md shadow-sm"
+    oninput="updateCalories(this.value)">
                         </div>
                     </div>
 
@@ -185,9 +186,23 @@ function searchFood(keyword) {
 function selectFood(id, name, calories) {
     document.getElementById('food-item-id').value = id;
     document.getElementById('food-name').value = name;
-    document.getElementById('food-calories').value = calories;
     document.getElementById('food-search').value = name;
     document.getElementById('search-results').style.display = 'none';
+
+    // 基準カロリーを保存
+    document.getElementById('food-calories').dataset.base = calories;
+    
+    // 数量×カロリーを計算
+    const quantity = parseFloat(document.querySelector('[name="quantity"]').value) || 1;
+    document.getElementById('food-calories').value = Math.round(calories * quantity);
+}
+
+function updateCalories(quantity) {
+    const caloriesInput = document.getElementById('food-calories');
+    const base = parseFloat(caloriesInput.dataset.base);
+    if (base) {
+        caloriesInput.value = Math.round(base * quantity);
+    }
 }
     </script>
 </x-app-layout>
