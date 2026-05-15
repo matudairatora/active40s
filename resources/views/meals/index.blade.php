@@ -34,11 +34,12 @@
                         {{-- 食事区分 --}}
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">食事区分</label>
-                            <select name="meal_type" class="w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="breakfast">朝食</option>
-                                <option value="lunch">昼食</option>
-                                <option value="dinner">夕食</option>
-                                <option value="snack">間食</option>
+                            <select name="meal_type" id="meal-type" class="w-full border-gray-300 rounded-md shadow-sm"
+                                onchange="saveMealType(this.value)">
+                                <option value="breakfast" id="opt-breakfast">朝食</option>
+                                <option value="lunch" id="opt-lunch">昼食</option>
+                                <option value="dinner" id="opt-dinner">夕食</option>
+                                <option value="snack" id="opt-snack">間食</option>
                             </select>
                         </div>
 
@@ -157,6 +158,14 @@
 
     <script>
        const foodItems = @json($foodItems);
+
+       // ページ読み込み時に前回の選択を復元
+const savedMealType = sessionStorage.getItem('meal_type') || 'breakfast';
+document.getElementById('meal-type').value = savedMealType;
+
+function saveMealType(value) {
+    sessionStorage.setItem('meal_type', value);
+}
 
 function searchFood(keyword) {
     const results = document.getElementById('search-results');
