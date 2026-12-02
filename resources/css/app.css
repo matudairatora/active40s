@@ -1,3 +1,46 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* UI修正で使う共通の部品（仕様書 3章「部品のルール」） */
+@layer components {
+    .card {
+        @apply bg-white rounded-2xl p-4 shadow-[0_1px_2px_rgba(31,42,36,0.06)];
+    }
+    .card-title {
+        @apply text-[17px] font-bold text-ink;
+    }
+    .field-label {
+        @apply block text-[13px] font-medium text-muted mb-1.5;
+    }
+    .field {
+        @apply block w-full h-12 rounded-xl border-[1.5px] border-line bg-white px-3 text-base text-ink
+               focus:border-brand focus:ring-brand;
+    }
+    .btn-primary {
+        @apply flex w-full h-[52px] items-center justify-center rounded-xl bg-brand text-[17px] font-bold text-white
+               hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2;
+    }
+    .btn-secondary {
+        @apply flex h-11 items-center justify-center rounded-xl border-[1.5px] border-line bg-white px-4 text-[15px] text-ink
+               hover:bg-canvas;
+    }
+    .seg-input {
+        @apply sr-only;
+    }
+    .seg-label {
+        @apply flex h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] border-line bg-white text-sm text-ink;
+    }
+    .seg-input:checked + .seg-label {
+        @apply border-brand bg-brand-soft font-bold text-brand;
+    }
+    .seg-input:focus-visible + .seg-label {
+        @apply ring-2 ring-brand ring-offset-2;
+    }
+    .error-text {
+        @apply mt-1 text-sm text-danger;
+    }
+    .link-delete {
+        @apply inline-flex h-11 min-w-[44px] items-center justify-center px-2 text-[13px] text-danger;
+    }
+}

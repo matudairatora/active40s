@@ -1,217 +1,208 @@
+@php
+    $current = \Carbon\Carbon::parse($date);
+    $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+    $mealTypes = ['breakfast' => '朝食', 'lunch' => '昼食', 'dinner' => '夕食', 'snack' => '間食'];
+    $totalCalories = collect($meals)->flatten()->sum('calories');
+    $profile = Auth::user()->profile;
+    $targetCalories = $profile ? (int) $profile->calcTargetCalories() : null;
+    $percent = $targetCalories ? min(100, round($totalCalories / max(1, $targetCalories) * 100)) : 0;
+    $isOver = $targetCalories && $totalCalories > $targetCalories;
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            食事記録
-        </h2>
+        <h1 class="text-[22px] font-bold">食事</h1>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-xl mx-auto sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-3">
 
-            @if(session('success'))
-                <div class="mb-4 p-4 bg-green-100 text-green-700 rounded">
-                    {{ session('success') }}
+        {{-- 日付の切り替え --}}
+        <div class="flex items-center justify-between">
+            <a href="{{ route('meals.index', ['date' => $current->copy()->subDay()->toDateString()]) }}" aria-label="前の日"
+               class="flex h-11 w-11 items-center justify-center rounded-xl text-ink hover:bg-white">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            </a>
+            <span class="text-base font-bold">{{ $current->format('n月j日') }}（{{ $weekdays[$current->dayOfWeek] }}）@if($current->isToday())<span class="ml-1 text-[13px] font-medium text-brand">今日</span>@endif</span>
+            <a href="{{ route('meals.index', ['date' => $current->copy()->addDay()->toDateString()]) }}" aria-label="次の日"
+               class="flex h-11 w-11 items-center justify-center rounded-xl text-ink hover:bg-white">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </a>
+        </div>
+
+        {{-- 食べた量 --}}
+        <section aria-label="この日に食べた量" class="card flex flex-col gap-2.5">
+            <div class="flex items-baseline justify-between">
+                <span class="text-[15px] font-medium">食べた量</span>
+                <span>
+                    <strong class="font-num text-[26px] {{ $isOver ? 'text-danger' : 'text-meal' }}">{{ number_format($totalCalories) }}</strong>
+                    @if($targetCalories)<span class="text-sm text-muted"> / {{ number_format($targetCalories) }} kcal</span>@else<span class="text-sm text-muted"> kcal</span>@endif
+                </span>
+            </div>
+            @if($targetCalories)
+                <div role="progressbar" aria-valuemin="0" aria-valuemax="{{ $targetCalories }}" aria-valuenow="{{ $totalCalories }}"
+                     aria-label="目標{{ number_format($targetCalories) }}kcalのうち{{ number_format($totalCalories) }}kcal"
+                     class="h-2.5 overflow-hidden rounded-full bg-[#F3EBDD]">
+                    <div class="h-2.5 rounded-full {{ $isOver ? 'bg-danger' : 'bg-meal-bar' }}" style="width: {{ $percent }}%"></div>
                 </div>
-            @endif
-
-            {{-- 日付切り替え --}}
-            <div class="flex items-center justify-between mb-6">
-                <a href="{{ route('meals.index', ['date' => \Carbon\Carbon::parse($date)->subDay()->toDateString()]) }}"
-                    style="padding: 0.4rem 1rem; background:#e5e7eb; border-radius:0.375rem;">◀ 前日</a>
-                <span class="text-lg font-semibold">{{ \Carbon\Carbon::parse($date)->format('Y年m月d日') }}</span>
-                <a href="{{ route('meals.index', ['date' => \Carbon\Carbon::parse($date)->addDay()->toDateString()]) }}"
-                    style="padding: 0.4rem 1rem; background:#e5e7eb; border-radius:0.375rem;">翌日 ▶</a>
-            </div>
-
-            {{-- 食事追加フォーム --}}
-            <div class="bg-white shadow-sm sm:rounded-lg p-6 mb-6">
-                <h3 class="font-semibold text-gray-700 mb-4">食事を追加</h3>
-                <form method="POST" action="{{ route('meals.store') }}" id="meal-form">
-                    @csrf
-                    <input type="hidden" name="recorded_date" value="{{ $date }}">
-
-                    <div class="grid grid-cols-2 gap-4 mb-4">
-                        {{-- 食事区分 --}}
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">食事区分</label>
-                            <select name="meal_type" id="meal-type" class="w-full border-gray-300 rounded-md shadow-sm"
-                                onchange="saveMealType(this.value)">
-                                <option value="breakfast" id="opt-breakfast">朝食</option>
-                                <option value="lunch" id="opt-lunch">昼食</option>
-                                <option value="dinner" id="opt-dinner">夕食</option>
-                                <option value="snack" id="opt-snack">間食</option>
-                            </select>
-                        </div>
-
-                        {{-- 数量 --}}
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">数量</label>
-                            <input type="number" name="quantity" value="1" min="0.1" max="99" step="0.1"
-    class="w-full border-gray-300 rounded-md shadow-sm"
-    oninput="updateCalories(this.value)">
-                        </div>
-                    </div>
-
-                    {{-- 食品検索 --}}
-<div class="mb-4">
-    <label class="block text-sm font-medium text-gray-700 mb-1">食品を検索</label>
-    <input type="text" id="food-search" placeholder="例：ビッグマック、白米、ビール"
-        class="w-full border-gray-300 rounded-md shadow-sm mb-2"
-        oninput="searchFood(this.value)">
-    <div id="search-results" style="display:none; border:1px solid #d1d5db; border-radius:0.375rem; max-height:200px; overflow-y:auto; background:#fff;"></div>
-    <input type="hidden" name="food_item_id" id="food-item-id">
-</div>
-
-                    {{-- 品名（手動入力も可） --}}
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">品名</label>
-                        <input type="text" name="food_name" id="food-name"
-                            placeholder="リストにない場合は直接入力"
-                            class="w-full border-gray-300 rounded-md shadow-sm"
-                            value="{{ old('food_name') }}">
-                        @error('food_name')
-                            <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    {{-- カロリー --}}
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">カロリー（kcal）</label>
-                        <input type="number" name="calories" id="food-calories"
-                            placeholder="kcal"
-                            class="w-full border-gray-300 rounded-md shadow-sm"
-                            value="{{ old('calories') }}" min="0">
-                        @error('calories')
-                            <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="flex justify-end">
-                        <button type="submit"
-                            style="background-color:#2563eb; color:#ffffff; padding:0.5rem 1.5rem; border-radius:0.375rem; cursor:pointer;">
-                            追加する
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            {{-- 食事記録一覧 --}}
-            @php
-                $totalCalories = 0;
-                $mealTypes = ['breakfast' => '朝食', 'lunch' => '昼食', 'dinner' => '夕食', 'snack' => '間食'];
-            @endphp
-
-            @foreach($mealTypes as $type => $label)
-                <div class="bg-white shadow-sm sm:rounded-lg p-6 mb-4">
-                    <h3 class="font-semibold text-gray-700 mb-3">{{ $label }}</h3>
-                    @if(isset($meals[$type]) && $meals[$type]->count() > 0)
-                        <table class="w-full text-sm">
-                            <thead>
-                                <tr class="border-b">
-                                    <th class="text-left py-1">品名</th>
-                                    <th class="text-right py-1">数量</th>
-                                    <th class="text-right py-1">カロリー</th>
-                                    <th class="text-right py-1"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($meals[$type] as $meal)
-                                    @php $totalCalories += $meal->calories; @endphp
-                                    <tr class="border-b">
-                                        <td class="py-1">{{ $meal->food_name }}</td>
-                                        <td class="text-right py-1">× {{ $meal->quantity }}</td>
-                                        <td class="text-right py-1">{{ $meal->calories }} kcal</td>
-                                        <td class="text-right py-1">
-                                            <form method="POST" action="{{ route('meals.destroy', $meal) }}">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" style="color:#ef4444; font-size:0.75rem;">削除</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                <tr>
-                                    <td colspan="2" class="text-right py-1 font-semibold">小計</td>
-                                    <td class="text-right py-1 font-semibold">
-                                        {{ $meals[$type]->sum('calories') }} kcal
-                                    </td>
-                                    <td></td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <span class="text-[13px] text-muted">
+                    @if($isOver)
+                        目標を {{ number_format($totalCalories - $targetCalories) }} kcal オーバー（運動の分は含みません）
                     @else
-                        <p class="text-gray-400 text-sm">記録なし</p>
+                        目標まであと {{ number_format($targetCalories - $totalCalories) }} kcal（運動の分は含みません）
+                    @endif
+                </span>
+            @endif
+        </section>
+
+        {{-- 食事を追加 --}}
+        <section aria-labelledby="add-h" class="card">
+            <h2 id="add-h" class="card-title mb-3">食事を追加</h2>
+            <form method="POST" action="{{ route('meals.store') }}" id="meal-form" class="flex flex-col gap-4">
+                @csrf
+                <input type="hidden" name="recorded_date" value="{{ $date }}">
+
+                <fieldset>
+                    <legend class="field-label">食事の種類</legend>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        @foreach($mealTypes as $value => $label)
+                            <div>
+                                <input type="radio" name="meal_type" value="{{ $value }}" id="type-{{ $value }}" class="seg-input meal-type"
+                                       @checked(old('meal_type', 'breakfast') === $value)>
+                                <label for="type-{{ $value }}" class="seg-label">{{ $label }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                </fieldset>
+
+                <div class="relative">
+                    <label for="food-search" class="field-label">食品をさがす</label>
+                    <input type="text" id="food-search" placeholder="例：白米、ビール、コロッケ" autocomplete="off" class="field">
+                    <div id="search-results" class="absolute inset-x-0 z-10 mt-1 hidden max-h-60 overflow-y-auto rounded-xl border border-line bg-white shadow-lg"></div>
+                    <input type="hidden" name="food_item_id" id="food-item-id" value="{{ old('food_item_id') }}">
+                </div>
+
+                <div>
+                    <label for="food-name" class="field-label">品名</label>
+                    <input type="text" name="food_name" id="food-name" placeholder="リストにない場合は直接入力"
+                           value="{{ old('food_name') }}" class="field">
+                    @error('food_name') <p class="error-text">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="quantity" class="field-label">数量</label>
+                        <input type="number" name="quantity" id="quantity" value="{{ old('quantity', 1) }}" min="0.1" max="99" step="0.1" inputmode="decimal" class="field">
+                        @error('quantity') <p class="error-text">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="food-calories" class="field-label">カロリー</label>
+                        <div class="flex h-12 items-center gap-1.5 rounded-xl border-[1.5px] border-line px-3 focus-within:border-brand">
+                            <input type="number" name="calories" id="food-calories" value="{{ old('calories') }}" min="0" inputmode="numeric"
+                                   class="min-w-0 flex-1 border-0 p-0 text-base focus:ring-0">
+                            <span class="text-[15px] text-muted">kcal</span>
+                        </div>
+                        @error('calories') <p class="error-text">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary">追加する</button>
+            </form>
+        </section>
+
+        {{-- 食事の一覧 --}}
+        @foreach($mealTypes as $type => $label)
+            @php $items = $meals[$type] ?? collect(); @endphp
+            <section aria-labelledby="list-{{ $type }}" class="card py-3.5">
+                <div class="flex items-center justify-between">
+                    <h2 id="list-{{ $type }}" class="text-[17px] font-bold">{{ $label }}</h2>
+                    @if($items->count() > 0)
+                        <span class="font-num text-[15px] font-bold text-meal">{{ number_format($items->sum('calories')) }} kcal</span>
+                    @else
+                        <span class="text-[13px] text-muted">記録なし</span>
                     @endif
                 </div>
-            @endforeach
-
-            {{-- 合計 --}}
-            <div class="bg-white shadow-sm sm:rounded-lg p-6">
-                <div class="flex justify-between items-center text-lg font-bold">
-                    <span>本日の合計摂取カロリー</span>
-                    <span>{{ $totalCalories }} kcal</span>
-                </div>
-            </div>
-
-        </div>
+                @if($items->count() > 0)
+                    <ul class="mt-1.5">
+                        @foreach($items as $meal)
+                            <li class="flex min-h-[48px] items-center gap-2 border-t border-divider text-[15px]">
+                                <span class="flex-1">{{ $meal->food_name }}@if((float) $meal->quantity != 1)<span class="text-[13px] text-muted"> × {{ rtrim(rtrim(number_format((float) $meal->quantity, 1), '0'), '.') }}</span>@endif</span>
+                                <span class="font-num text-muted">{{ number_format($meal->calories) }}</span>
+                                <form method="POST" action="{{ route('meals.destroy', $meal) }}" onsubmit="return confirm(@js('「' . $meal->food_name . '」を削除しますか？'))">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="link-delete" aria-label="{{ $meal->food_name }}を削除">削除</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+        @endforeach
     </div>
 
     <script>
-       const foodItems = @json($foodItems);
+        (function () {
+            const foodItems = @json($foodItems);
+            const search = document.getElementById('food-search');
+            const results = document.getElementById('search-results');
+            const nameInput = document.getElementById('food-name');
+            const idInput = document.getElementById('food-item-id');
+            const qtyInput = document.getElementById('quantity');
+            const kcalInput = document.getElementById('food-calories');
 
-       // ページ読み込み時に前回の選択を復元
-const savedMealType = sessionStorage.getItem('meal_type') || 'breakfast';
-document.getElementById('meal-type').value = savedMealType;
+            // 前回選んだ食事の種類を覚えておく
+            const typeRadios = document.querySelectorAll('.meal-type');
+            @if(!old('meal_type'))
+            const saved = sessionStorage.getItem('meal_type');
+            typeRadios.forEach(r => { if (r.value === saved) r.checked = true; });
+            @endif
+            typeRadios.forEach(r => r.addEventListener('change', () => sessionStorage.setItem('meal_type', r.value)));
 
-function saveMealType(value) {
-    sessionStorage.setItem('meal_type', value);
-}
+            function escapeHtml(s) {
+                return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            }
 
-function searchFood(keyword) {
-    const results = document.getElementById('search-results');
-    if (keyword.length < 1) {
-        results.style.display = 'none';
-        return;
-    }
-    const filtered = foodItems.filter(item =>
-        item.name.includes(keyword) || item.category.includes(keyword)
-    );
-    if (filtered.length === 0) {
-        results.innerHTML = '<div style="padding:0.5rem 1rem; color:#9ca3af;">見つかりませんでした</div>';
-    } else {
-        results.innerHTML = filtered.slice(0, 20).map(item => `
-            <div onclick="selectFood(${item.id}, '${item.name}', ${item.calories})"
-                style="padding:0.5rem 1rem; cursor:pointer; border-bottom:1px solid #f3f4f6;"
-                onmouseover="this.style.background='#eff6ff'"
-                onmouseout="this.style.background='#fff'">
-                <span style="font-weight:500;">${item.name}</span>
-                <span style="color:#6b7280; font-size:0.8rem;">（${item.unit}）${item.calories}kcal　${item.category}</span>
-            </div>
-        `).join('');
-    }
-    results.style.display = 'block';
-}
+            search.addEventListener('input', () => {
+                const keyword = search.value.trim();
+                if (!keyword) { results.classList.add('hidden'); return; }
+                const filtered = foodItems.filter(item => item.name.includes(keyword) || item.category.includes(keyword)).slice(0, 20);
+                if (filtered.length === 0) {
+                    results.innerHTML = '<div class="px-4 py-3 text-sm text-muted">見つかりませんでした。下の品名に直接入力してください。</div>';
+                } else {
+                    results.innerHTML = filtered.map(item => `
+                        <button type="button" data-id="${item.id}" class="food-option flex w-full min-h-[48px] flex-col items-start justify-center border-b border-divider px-4 py-2 text-left hover:bg-brand-soft">
+                            <span class="text-[15px] font-medium">${escapeHtml(item.name)}</span>
+                            <span class="text-[13px] text-muted">${escapeHtml(item.unit)}・${item.calories}kcal・${escapeHtml(item.category)}</span>
+                        </button>`).join('');
+                }
+                results.classList.remove('hidden');
+            });
 
-function selectFood(id, name, calories) {
-    document.getElementById('food-item-id').value = id;
-    document.getElementById('food-name').value = name;
-    document.getElementById('food-search').value = name;
-    document.getElementById('search-results').style.display = 'none';
+            results.addEventListener('click', (e) => {
+                const btn = e.target.closest('.food-option');
+                if (!btn) return;
+                const item = foodItems.find(f => String(f.id) === btn.dataset.id);
+                if (!item) return;
+                idInput.value = item.id;
+                nameInput.value = item.name;
+                search.value = item.name;
+                results.classList.add('hidden');
+                kcalInput.dataset.base = item.calories;
+                const qty = parseFloat(qtyInput.value) || 1;
+                kcalInput.value = Math.round(item.calories * qty);
+            });
 
-    // 基準カロリーを保存
-    document.getElementById('food-calories').dataset.base = calories;
-    
-    // 数量×カロリーを計算
-    const quantity = parseFloat(document.querySelector('[name="quantity"]').value) || 1;
-    document.getElementById('food-calories').value = Math.round(calories * quantity);
-}
+            // 品名を手で書き換えたら、リストの食品との紐付けを外す
+            nameInput.addEventListener('input', () => { idInput.value = ''; delete kcalInput.dataset.base; });
 
-function updateCalories(quantity) {
-    const caloriesInput = document.getElementById('food-calories');
-    const base = parseFloat(caloriesInput.dataset.base);
-    if (base) {
-        caloriesInput.value = Math.round(base * quantity);
-    }
-}
+            qtyInput.addEventListener('input', () => {
+                const base = parseFloat(kcalInput.dataset.base);
+                if (base) kcalInput.value = Math.round(base * (parseFloat(qtyInput.value) || 0));
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!results.contains(e.target) && e.target !== search) results.classList.add('hidden');
+            });
+        })();
     </script>
 </x-app-layout>
